@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="description" content="Markdown to HTML - Markdown实时转HTML工具">
+<meta property="og:title" content="Markdown to HTML Converter">
+<title>Markdown to HTML</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0d1117;color:#c9d1d9;min-height:100vh}
+header{background:#161b22;border-bottom:1px solid #30363d;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header h1{font-size:20px;color:#58a6ff}
+.lang-switch{display:flex;gap:4px}
+.lang-switch button{background:#21262d;color:#c9d1d9;border:1px solid #30363d;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:13px}
+.lang-switch button.active{background:#1f6feb;border-color:#1f6feb;color:#fff}
+.container{max-width:1400px;margin:0 auto;padding:24px;height:calc(100vh - 80px)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;height:100%}
+@media(max-width:768px){.grid{grid-template-columns:1fr}}
+.panel{background:#161b22;border:1px solid #30363d;border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.panel-header{background:#21262d;padding:10px 16px;font-size:13px;font-weight:600;border-bottom:1px solid #30363d;color:#58a6ff;display:flex;justify-content:space-between;align-items:center}
+.panel textarea{flex:1;width:100%;background:#0d1117;color:#c9d1d9;border:none;padding:12px;font-family:monospace;font-size:13px;resize:none;line-height:1.6;tab-size:2}
+.panel textarea:focus{outline:none}
+.preview-pane{flex:1;padding:16px;overflow-y:auto;line-height:1.7}
+.preview-pane h1{font-size:24px;border-bottom:1px solid #30363d;padding-bottom:8px;margin-bottom:16px;color:#58a6ff}
+.preview-pane h2{font-size:20px;margin:16px 0 8px;color:#c9d1d9}
+.preview-pane h3{font-size:16px;color:#8b949e}
+.preview-pane code{background:#21262d;padding:2px 6px;border-radius:3px;font-family:monospace;font-size:12px;color:#7ee787}
+.preview-pane pre{background:#0d1117;padding:12px;border-radius:6px;overflow-x:auto;border:1px solid #30363d}
+.preview-pane pre code{background:none;padding:0}
+.preview-pane a{color:#58a6ff}
+.preview-pane blockquote{border-left:3px solid #58a6ff;padding-left:12px;color:#8b949e;margin:8px 0}
+.preview-pane table{border-collapse:collapse;width:100%;margin:8px 0}
+.preview-pane td,.preview-pane th{border:1px solid #30363d;padding:6px 12px}
+.preview-pane th{background:#21262d}
+.btn{background:#21262d;color:#c9d1d9;border:1px solid #30363d;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:11px}
+.btn:hover{background:#30363d}
+</style>
+</head>
+<body>
+<header><h1>📝 Markdown to HTML</h1>
+<div class="lang-switch"><button class="active" onclick="setLang("zh")">中文</button><button onclick="setLang("en")">EN</button></div>
+</header>
+<div class="container">
+<div class="grid">
+<div class="panel">
+<div class="panel-header">Markdown <button class="btn" onclick="clearAll()">清空</button></div>
+<textarea id="mdInput" placeholder="# Hello
+
+This is **bold** and *italic*.
+
+- list item 1
+- list item 2
+
+```js
+console.log("code");
+```" oninput="convert()"># Markdown 转 HTML
+
+这是一个 **粗体** 和 *斜体* 的例子。
+
+## 功能列表
+
+- 实时转换
+- 支持代码块
+- 支持表格
+
+### 代码示例
+
+```javascript
+function hello() {
+  console.log("Hello, World!");
+}
+```
+
+> 这是一段引用文本。
+
+| 姓名 | 年龄 |
+|------|------|
+| Alice | 25 |
+| Bob | 30 |
+
+访问 [GitHub](https://github.com) 了解更多。</textarea>
+</div>
+<div class="panel">
+<div class="panel-header">HTML Preview <button class="btn" onclick="copyHTML()">复制HTML</button></div>
+<div class="preview-pane" id="preview"></div>
+</div>
+</div>
+</div>
+<script>
+var lang="zh";
+function setLang(l){lang=l;document.querySelectorAll(".lang-switch button").forEach(function(b,i){b.classList.toggle("active",(i===0&&l==="zh")||(i===1&&l==="en"))})}
+function convert(){
+  var md=document.getElementById("mdInput").value;
+  var html=parseMD(md);
+  document.getElementById("preview").innerHTML=html;
+}
+function parseMD(md){
+  var lines=md.split("\n");var html="";var inCode=false,codeLang="",codeContent="";
+  var inTable=false,tableRows=[];
+  for(var i=0;i<lines.length;i++){
+    var line=lines[i];
+    if(line.startsWith("```")){
+      if(inCode){html+="<pre><code>"+codeContent.replace(/</g,"&lt;").replace(/>/g,"&gt;")+"</code></pre>";codeContent="";inCode=false}
+      else{inCode=true;codeLang=line.slice(3).trim()}
+      continue;
+    }
+    if(inCode){codeContent+=line+"\n";continue}
+    if(line.startsWith("|")&&line.endsWith("|")){
+      var cells=line.split("|").slice(1,-1).map(function(c){return c.trim()});
+      if(cells.every(function(c){return /^[-:]+$/.test(c)}))continue;
+      tableRows.push(cells);
+      if(i+1>=lines.length||!lines[i+1].startsWith("|")){
+        html+="<table>";var isHead=tableRows.length>0;
+        tableRows.forEach(function(row,ri){
+          html+="<tr>";
+          row.forEach(function(cell){html+=(ri===0&&isHead?"<th>":"<td>")+parseInline(cell)+(ri===0&&isHead?"</th>":"</td>")});
+          html+="</tr>";
+        });
+        html+="</table>";tableRows=[];
+      }
+      continue;
+    }
+    if(line.startsWith("# ")){html+="<h1>"+parseInline(line.slice(2))+"</h1>";continue}
+    if(line.startsWith("## ")){html+="<h2>"+parseInline(line.slice(3))+"</h2>";continue}
+    if(line.startsWith("### ")){html+="<h3>"+parseInline(line.slice(4))+"</h3>";continue}
+    if(line.startsWith("#### ")){html+="<h4>"+parseInline(line.slice(5))+"</h4>";continue}
+    if(line.startsWith("> ")){html+="<blockquote>"+parseInline(line.slice(2))+"</blockquote>";continue}
+    if(/^[*-] /.test(line)){html+="<ul>"+line.replace(/^[*-] /,"<li>")+"</li></ul>";continue}
+    if(line.trim()===""){html+="<br>";continue}
+    html+="<p>"+parseInline(line)+"</p>";
+  }
+  return html;
+}
+function parseInline(text){
+  var t=text;
+  t=t.replace(/**(.+?)**/g,"<strong>$1</strong>");
+  t=t.replace(/__(.+?)__/g,"<strong>$1</strong>");
+  t=t.replace(/*(.+?)*/g,"<em>$1</em>");
+  t=t.replace(/_(.+?)_/g,"<em>$1</em>");
+  t=t.replace(/`([^`]+)`/g,"<code>$1</code>");
+  t=t.replace(/[([^]]+)](([^)]+))/g,"<a href="$2" target="_blank">$1</a>");
+  t=t.replace(/![([^]]*)](([^)]+))/g,"<img src="$2" alt="$1">");
+  return t;
+}
+function copyHTML(){var h=document.getElementById("preview").innerHTML;navigator.clipboard.writeText(h)}
+function clearAll(){document.getElementById("mdInput").value="";document.getElementById("preview").innerHTML=""}
+convert();
+</script>
+</body>
+</html>
